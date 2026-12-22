@@ -98,7 +98,7 @@ function mailbox(){
 }
 function composer(){
   const d=state.draft??=freshDraft(), disabled=state.busy||d.uploading||!state.connected;
-  return `<section class="page-header"><div><div class="eyebrow">✦ FROM YOUR HEART</div><h1>Write a little letter <span>✎</span></h1><p>To ${esc(friend()?.name)} · sent with love across the world</p></div><button class="text-action" data-action="discard">Discard draft</button></section><form id="compose-form" class="compose-layout"><div class="compose-main">${stickerTools(d)}<div id="writing-paper" class="writing-paper paper-${paperFor(d.paper)}"><div class="paper-header"><span>PRIVATE AIRMAIL</span><span class="big-stamp">${stampFor(d.stamp)}</span></div><label class="paper-label" for="letter-title">Give your letter a title</label><input id="letter-title" name="title" maxlength="80" required placeholder="My little adventure…" value="${esc(d.title)}"><div class="paper-divider"></div><label class="sr-only" for="letter-body">Your letter</label><textarea id="letter-body" name="body" maxlength="8000" rows="11" required placeholder="Dear ${esc(friend()?.name)},&#10;&#10;Today I wanted to tell you…">${esc(d.body)}</textarea><div class="paper-footer"><span>With love, ${esc(me()?.name)} ♡</span></div>${stickerLayer(d.stickers,d.stickerPositions,true,d)}</div><section class="attachment-box"><div class="section-heading"><div><h3>Little snapshots</h3><p>Attach up to four photos.</p></div><label class="btn secondary photo-add ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}">＋ Add photos<input id="photo-input" type="file" accept="image/*" multiple ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}></label></div>${d.uploading?'<p role="status">Getting your photos ready…</p>':''}<div class="photo-grid">${d.photos.map((p,i)=>`<div class="photo-preview"><img src="${p}" alt="Attached photo ${i+1}"><button data-action="remove-photo" data-index="${i}" type="button" aria-label="Remove photo ${i+1}">×</button></div>`).join('')}</div><small>Photos are resized for fast, private sharing.</small></section></div><aside class="decorate-panel"><h2>Make it yours <span>✿</span></h2><p>Pick your favourite little details.</p><h3>Letter paper</h3><div class="paper-options">${papers.map(([id,emoji,label])=>`<button type="button" class="paper-choice paper-${id} ${d.paper===id?'chosen':''}" data-action="paper" data-value="${id}" aria-pressed="${d.paper===id}"><span>${emoji}</span><small>${label}</small></button>`).join('')}</div><h3>Pick a postage stamp</h3><div class="stamp-options">${stamps.map(([id,emoji])=>`<button type="button" class="stamp-choice ${d.stamp===id?'chosen':''}" data-action="stamp" data-value="${id}" aria-label="${id} stamp" aria-pressed="${d.stamp===id}">${emoji}</button>`).join('')}</div>${stickerPicker(d)}<div class="send-box"><p>Ready to send a little happiness?</p><button class="btn primary send-btn" type="submit" ${disabled?'disabled':''}>${state.busy?'Sending securely…':'Seal & send ↗'}</button><small>Only the two invited members can read your letters.</small></div></aside></form>`;
+  return `<section class="page-header"><div><div class="eyebrow">✦ FROM YOUR HEART</div><h1>Write a little letter <span>✎</span></h1><p>To ${esc(friend()?.name)} · sent with love across the world</p></div><button class="text-action" data-action="discard">Discard draft</button></section><form id="compose-form" class="compose-layout"><div class="compose-main">${stickerTools(d)}<div id="writing-paper" class="writing-paper paper-${paperFor(d.paper)}"><div class="paper-header"><span>PRIVATE AIRMAIL</span><span class="big-stamp">${stampFor(d.stamp)}</span></div><label class="paper-label" for="letter-title">Give your letter a title</label><input id="letter-title" name="title" maxlength="80" required placeholder="My little adventure…" value="${esc(d.title)}"><div class="paper-divider"></div><label class="sr-only" for="letter-body">Your letter</label><textarea id="letter-body" name="body" maxlength="8000" rows="11" required placeholder="Dear ${esc(friend()?.name)},&#10;&#10;Today I wanted to tell you…">${esc(d.body)}</textarea><div class="paper-footer"><span>With love, ${esc(me()?.name)} ♡</span></div>${stickerLayer(d.stickers,d.stickerPositions,true,d)}</div><section class="attachment-box"><div class="section-heading"><div><h3>Little snapshots</h3><p>Attach up to four photos.</p></div><label class="btn secondary photo-add ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}">＋ Add photos<input id="photo-input" type="file" accept="image/*" multiple ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}></label></div>${d.uploading?'<p role="status">Getting your photos ready…</p>':''}<div class="photo-grid">${d.photos.map((p,i)=>`<div class="photo-preview"><img src="${p}" alt="Attached photo ${i+1}"><div class="photo-actions"><button class="photo-rotate" data-action="rotate-photo" data-index="${i}" type="button" aria-label="Rotate photo ${i+1} clockwise" ${d.uploading||state.busy?'disabled':''}>↻ Rotate</button><button class="photo-remove" data-action="remove-photo" data-index="${i}" type="button" aria-label="Remove photo ${i+1}" ${d.uploading||state.busy?'disabled':''}>×</button></div></div>`).join('')}</div><small>Photos are resized for fast, private sharing.</small></section></div><aside class="decorate-panel"><h2>Make it yours <span>✿</span></h2><p>Pick your favourite little details.</p><h3>Letter paper</h3><div class="paper-options">${papers.map(([id,emoji,label])=>`<button type="button" class="paper-choice paper-${id} ${d.paper===id?'chosen':''}" data-action="paper" data-value="${id}" aria-pressed="${d.paper===id}"><span>${emoji}</span><small>${label}</small></button>`).join('')}</div><h3>Pick a postage stamp</h3><div class="stamp-options">${stamps.map(([id,emoji])=>`<button type="button" class="stamp-choice ${d.stamp===id?'chosen':''}" data-action="stamp" data-value="${id}" aria-label="${id} stamp" aria-pressed="${d.stamp===id}">${emoji}</button>`).join('')}</div>${stickerPicker(d)}<div class="send-box"><p>Ready to send a little happiness?</p><button class="btn primary send-btn" type="submit" ${disabled?'disabled':''}>${state.busy?'Sending securely…':'Seal & send ↗'}</button><small>Only the two invited members can read your letters.</small></div></aside></form>`;
 }
 function memories(){
   const used=[...new Set(state.letters.map(l=>l.stamp))];
@@ -121,10 +121,20 @@ function updateLiveBits(){
   const ctx=$('.top-context');if(ctx)ctx.innerHTML=`<span class="live-dot ${state.connected?'':'offline'}"></span> ${state.backend.demo?'Local demo':state.connected?'Private club · online':'Connecting…'}`;
   const send=$('.send-btn');if(send)send.disabled=state.busy||state.draft?.uploading||!state.connected;
 }
+function sizePolaroid(img){
+  if(!img?.naturalWidth||!img.naturalHeight)return;
+  const frame=img.closest('.polaroid');
+  if(frame)frame.classList.toggle('landscape',img.naturalWidth>img.naturalHeight*1.15);
+}
+// Image load events do not bubble, so listen in capture phase.
+app.addEventListener('load',e=>{
+  if(e.target.matches?.('.reader-photos .polaroid img'))sizePolaroid(e.target);
+},true);
 function render(){
   if(!state.uid||!me()){authScreen(state.sessionError);return;}
   const content=({home,mail:mailbox,compose:composer,memories,help:helpMarkup}[state.view]||home)();
   app.innerHTML=layout(content)+reader();
+  document.querySelectorAll('.reader-photos .polaroid img').forEach(sizePolaroid);
   document.body.classList.toggle('modal-open',!!state.opened);
 }
 function closeReader(){state.opened=null;document.body.classList.remove('modal-open');render();}
@@ -155,25 +165,44 @@ async function onAuth(user){
     render();
   }catch(err){if(epoch!==state.epoch)return;await state.backend.signOut().catch(()=>{});state.sessionError='This account is not invited, or the club is not set up yet. Ask the organiser to check the member profiles and rules.';render();}
 }
+function encodePhoto(img,quarterTurns=0){
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('Could not read that photo.');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(!ctx)throw Error('Could not prepare the photo.');
+  const sideways=Math.abs(quarterTurns)%2===1;
+  for(const max of [1100,900,720,540,400]){
+    const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+    canvas.width=sideways?h:w;canvas.height=sideways?w:h;
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.save();ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(quarterTurns*Math.PI/2);
+    ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore();
+    for(const quality of [.84,.70,.55,.42]){
+      const jpeg=canvas.toDataURL('image/jpeg',quality);
+      if(jpeg.startsWith('data:image/jpeg;base64,')&&Math.ceil(jpeg.split(',')[1].length*3/4)<=180000)return jpeg;
+    }
+  }
+  throw Error('Could not resize the photo enough.');
+}
 async function compress(file){
   if(!file.type.startsWith('image/')&&file.type!=='')throw Error('Only image files can be attached.');
   if(file.size>30*1024*1024)throw Error('That photo is too large. Choose a photo under 30 MB.');
   const url=URL.createObjectURL(file);
   try{
     const img=new Image();img.src=url;await img.decode();
-    if(!img.naturalWidth||!img.naturalHeight)throw Error('Could not read that photo.');
-    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-    for(const max of [1100,900,720,540,400]){
-      const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-      for(const quality of [.84,.70,.55,.42]){
-        const jpeg=canvas.toDataURL('image/jpeg',quality);
-        if(jpeg.startsWith('data:image/jpeg;base64,')&&Math.ceil(jpeg.split(',')[1].length*3/4)<=180000)return jpeg;
-      }
-    }
-    throw Error('Could not resize the photo enough.');
+    return encodePhoto(img);
   }finally{URL.revokeObjectURL(url);}
+}
+async function rotatePhoto(index){
+  const d=state.draft;
+  if(!d||state.busy||d.uploading||!Number.isInteger(index)||!d.photos[index])return;
+  d.uploading=true;render();
+  try{
+    const img=new Image();img.src=d.photos[index];await img.decode();
+    const rotated=encodePhoto(img,1);
+    if(state.draft===d)d.photos[index]=rotated;
+  }catch{toast('Could not rotate that photo. Try adding it again.');}
+  finally{if(state.draft===d){d.uploading=false;if(state.view==='compose')render();}}
 }
 async function exportMemories(){
   if(!state.connected||state.busy){toast('Connect to the internet first.');return;}
@@ -269,7 +298,8 @@ app.addEventListener('click',async e=>{
     }
     render();document.querySelector(`[data-action="${a}"]`)?.focus?.({preventScroll:true});
   }
-  else if(a==='remove-photo'&&!state.busy){state.draft.photos.splice(Number(target.dataset.index),1);render();}
+  else if(a==='rotate-photo'&&!state.busy){await rotatePhoto(Number(target.dataset.index));}
+  else if(a==='remove-photo'&&!state.busy&&!state.draft?.uploading){state.draft.photos.splice(Number(target.dataset.index),1);render();}
   else if(a==='export')await exportMemories();
 });
 // Pointer events work for mouse, touch, and pen. Only the sticker intercepts

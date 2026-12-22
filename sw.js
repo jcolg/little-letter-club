@@ -1,5 +1,5 @@
 // Static shell only. Never cache Firebase requests, photos, letters or credentials.
-const CACHE = 'letter-club-shell-v3';
+const CACHE = 'letter-club-shell-v4';
 const SHELL = ['./','./index.html','./styles.css','./app.js','./backend.js','./firebase-config.js','./manifest.webmanifest','./assets/icon-180.png','./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -60,3 +60,27 @@
   .mobile-world-label small{font-size:.72rem;color:#71663e;overflow-wrap:anywhere}
   .mobile-world-card b{font:700 19px var(--serif);color:#806140;white-space:nowrap}
 }
+
+
+/* Snapshot cards always follow the actual picture ratio, never the tallest
+   picture in the row. The flexible reader centers any unpaired portrait. */
+.reader-photos{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:14px}
+.reader-photos .polaroid{flex:0 0 calc((100% - 14px)/2);min-width:0;height:auto;align-self:flex-start}
+.reader-photos .polaroid.landscape{flex-basis:100%;max-width:100%;transform:rotate(-.6deg)}
+.reader-photos .polaroid.landscape:nth-child(even){transform:rotate(.6deg)}
+.reader-photos .polaroid img{width:100%;height:auto;object-fit:contain;display:block}
+.photo-grid{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));align-items:start}
+.photo-preview{aspect-ratio:auto;max-height:none;min-width:0;background:#fff;overflow:hidden}
+.photo-preview img{width:100%;height:auto;max-height:210px;object-fit:contain;display:block;background:#fdf8ec}
+.photo-actions{display:flex;align-items:center;gap:4px;justify-content:space-between;padding:5px 0 0}
+.photo-preview .photo-actions button{position:static;min-width:34px;min-height:40px;width:auto;height:auto;border-radius:7px;line-height:1.2;cursor:pointer;font-size:12px;font-weight:700;padding:6px 7px}
+.photo-preview .photo-actions button.photo-rotate{background:#eee1ff;color:#62418b;border:1px solid #dac9ed;flex:1}
+.photo-preview .photo-actions button.photo-remove{background:#ffe1ec;color:#a3446d;border:1px solid #efc4d4;font-size:20px}
+.photo-preview .photo-actions button:disabled{opacity:.45;cursor:default}
+@media(max-width:570px){
+  .reader-photos{gap:10px}
+  .reader-photos .polaroid{flex-basis:calc((100% - 10px)/2)}
+  .reader-photos .polaroid.landscape{flex-basis:100%}
+  .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .photo-preview .photo-actions button{min-height:44px;min-width:40px}
+}
