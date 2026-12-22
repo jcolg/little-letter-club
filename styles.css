@@ -120,3 +120,9 @@
 @keyframes stamp-confetti{from{opacity:1;transform:rotate(0)}80%{opacity:.9}to{opacity:0;transform:translate(calc(var(--turn)*32px),95vh) rotate(calc(var(--turn)*490deg))}}
 @media(max-width:570px){.stamp-shelf{gap:11px}.stamp-book .stamp-collection{margin-top:14px}.stamp-choice{min-height:44px}.stamp-collection-select{font-size:1rem}}
 @media(prefers-reduced-motion:reduce){.celebration-confetti{display:none}.celebration-message,.collection-progress span{animation:none;transition:none}}
+
+/* More snapshots only when the writer explicitly chooses a larger delivery. */
+.big-delivery-toggle{display:inline-flex;align-items:center;gap:6px;color:#69468a;background:#f3eafd;border:1px solid #dac8eb;border-radius:9px;padding:8px 12px;min-height:38px;font:700 .79rem/1.3 system-ui,sans-serif;cursor:pointer;margin:7px 0 3px;text-align:left}
+.big-delivery-toggle.enabled{background:#e5f2de;border-color:#bfd8ae;color:#436a3b}
+.big-delivery-toggle:disabled{opacity:.5;cursor:default}
+@media(max-width:570px){.big-delivery-toggle{min-height:44px}}

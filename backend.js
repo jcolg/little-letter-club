@@ -3,6 +3,26 @@ import { firebaseConfig } from './firebase-config.js';
 export const configured = !!(firebaseConfig?.apiKey && firebaseConfig?.projectId && firebaseConfig?.appId);
 export const localDemo = !configured && ['localhost','127.0.0.1','::1','[::1]'].includes(location.hostname);
 
+export const NORMAL_PHOTOS = 4;
+export const SPECIAL_PHOTOS = 12;
+// Larger deliveries use at most four small photo-pack documents, preserving
+// the same atomic send and security-rule access-call budget as a normal letter.
+const PACK_SIZE = 3;
+export function planPhotos(photos){
+  if(photos.length>SPECIAL_PHOTOS)throw Error('Too many photos.');
+  if(photos.length<=NORMAL_PHOTOS)return {ids:photos.map((_,i)=>String(i)),packs:[]};
+  const packs=[],ids=[];
+  for(let start=0;start<photos.length;start+=PACK_SIZE){
+    const key='g'+packs.length,images=photos.slice(start,start+PACK_SIZE);
+    packs.push({key,images});ids.push(...images.map((_,i)=>key+'-'+i));
+  }
+  return {ids,packs};
+}
+function packReference(id){
+  const match=/^(g[0-3])-([0-2])$/.exec(id);
+  return match?{key:match[1],index:Number(match[2])}:null;
+}
+
 const demoMembers = [{id:'sunny', name:'Sunny', timeZone:'America/Chicago'}, {id:'poppy', name:'Poppy', timeZone:'Australia/Perth'}];
 const demoKey = 'little-letter-club-demo-v1';
 function demoData(){
@@ -24,9 +44,10 @@ export async function createBackend(){
       async signInDemo(id){uid=id;sessionStorage.setItem('letter-demo-user',id);onUser({uid:id});},
       async signOut(){uid=null;sessionStorage.removeItem('letter-demo-user');onUser(null);},
       async members(){return demoMembers;}, watchLetters(cb){onLetters=cb;notify();return()=>{onLetters=()=>{};};},
-      async send(input,photos){const id=crypto.randomUUID(); update(data=>{data.letters.push({...input,id,photoIds:photos.map((_,i)=>String(i)),sentAt:Date.now(),readAt:null});photos.forEach((p,i)=>data.photos[id+'/'+i]=p);});return id;},
+      async send(input,photos){const id=crypto.randomUUID(),{ids}=planPhotos(photos);update(data=>{data.letters.push({...input,id,photoIds:ids,sentAt:Date.now(),readAt:null});photos.forEach((p,i)=>data.photos[id+'/'+ids[i]]=p);});return id;},
       async open(letter){if(letter.recipientId===uid&&!letter.readAt)update(data=>{const found=data.letters.find(l=>l.id===letter.id);if(found&&!found.readAt)found.readAt=Date.now();});},
-      async photo(letter,id){return demoData().photos[letter.id+'/'+id]||null;}
+      async photo(letter,id){return demoData().photos[letter.id+'/'+id]||null;},
+      async photos(letter){const data=demoData();return (letter.photoIds||[]).map(id=>data.photos[letter.id+'/'+id]||null);}
     };
   }
   if(!configured) throw new Error('This club is not connected yet. Ask the organiser to finish Firebase setup.');
@@ -58,10 +79,11 @@ export async function createBackend(){
     watchLetters(cb,fail){return onSnapshot(query(collection(db,'letters'),orderBy('sentAt','desc')),{includeMetadataChanges:true},s=>cb(s.docs.map(mapLetter),s.metadata.fromCache),fail);},
     async send(input,photos){
       const letterRef=doc(collection(db,'letters'));
-      const photoIds=photos.map((_,i)=>String(i));
-      const batch=writeBatch(db);
+      const {ids:photoIds,packs}=planPhotos(photos);
+      const batch=writeBatch(db),bytes=p=>Bytes.fromBase64String(p.split(',')[1]);
       batch.set(letterRef,{...input,photoIds,sentAt:serverTimestamp(),readAt:null});
-      photos.forEach((p,i)=>batch.set(doc(letterRef,'photos',photoIds[i]),{image:Bytes.fromBase64String(p.split(',')[1])}));
+      if(packs.length)packs.forEach(pack=>batch.set(doc(letterRef,'photoPacks',pack.key),{images:pack.images.map(bytes)}));
+      else photos.forEach((p,i)=>batch.set(doc(letterRef,'photos',photoIds[i]),{image:bytes(p)}));
       await batch.commit();
       return letterRef.id;
     },
@@ -70,10 +92,25 @@ export async function createBackend(){
       const ref=doc(db,'letters',letter.id);
       await runTransaction(db,async tx=>{const s=await tx.get(ref);if(s.exists()&&!s.data().readAt)tx.update(ref,{readAt:serverTimestamp()});});
     },
-    async photo(letter,id){
-      const snapshot=await getDocFromServer(doc(db,'letters',letter.id,'photos',id));
-      if(!snapshot.exists())return null;
-      return 'data:image/jpeg;base64,'+snapshot.data().image.toBase64();
+    async photo(letter,id){return (await this.photos({...letter,photoIds:[id]}))[0];},
+    async photos(letter){
+      // Read each pack only once per open or export, not once per picture.
+      const pendingPacks=new Map();
+      return Promise.all((letter.photoIds||[]).map(async id=>{
+        const pack=packReference(id);
+        try{
+          let bytes;
+          if(pack){
+            if(!pendingPacks.has(pack.key))pendingPacks.set(pack.key,getDocFromServer(doc(db,'letters',letter.id,'photoPacks',pack.key)));
+            const snapshot=await pendingPacks.get(pack.key);
+            bytes=snapshot.exists()?snapshot.data().images?.[pack.index]:null;
+          }else{
+            const snapshot=await getDocFromServer(doc(db,'letters',letter.id,'photos',id));
+            bytes=snapshot.exists()?snapshot.data().image:null;
+          }
+          return bytes?'data:image/jpeg;base64,'+bytes.toBase64():null;
+        }catch{return null;}
+      }));
     }
   };
 }
