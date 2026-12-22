@@ -49,3 +49,14 @@
 @media(max-width:700px){.sticker-categories{gap:5px}.sticker-category{font-size:12px;min-height:40px;padding:7px 9px}.sticker-options button{min-height:44px}.sticker-tools-heading{gap:6px 12px}.sticker-text{min-height:44px}.sticker-tool-buttons button{min-height:44px;min-width:44px}.reader-paper-content.has-placed-stickers{min-height:410px}}
 
 @media(pointer:coarse){.sticker-layer.arranging .placed-sticker:not(:disabled)::before{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%}}
+
+/* Mobile home: preserve the desktop sidebar's pen-pal clock above the hero. */
+.mobile-world-card{display:none}
+@media(max-width:850px){
+  .mobile-world-card{display:flex;align-items:center;gap:11px;background:#fff2c9;border:1px solid #e4cfa0;border-radius:12px;padding:10px 13px;margin-bottom:12px}
+  .mobile-world-icon{font-size:24px;line-height:1}
+  .mobile-world-label{display:flex;flex-direction:column;min-width:0;flex:1}
+  .mobile-world-label strong{font-size:.83rem;color:var(--ink);line-height:1.25}
+  .mobile-world-label small{font-size:.72rem;color:#71663e;overflow-wrap:anywhere}
+  .mobile-world-card b{font:700 19px var(--serif);color:#806140;white-space:nowrap}
+}
