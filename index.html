@@ -11,10 +11,13 @@
 <link rel="apple-touch-icon" href="./assets/icon-180.png">
 <link rel="icon" href="./assets/icon-192.png">
 <link rel="stylesheet" href="./styles.css">
+<link rel="modulepreload" href="./backend.js">
+<link rel="modulepreload" href="./firebase-config.js">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <title>The Little Letter Club</title>
 </head>
 <body>
-<div id="app"><div class="loading"><span class="brand-icon">✉</span><h1>The Little Letter Club</h1><p>Opening your little postbox…</p></div></div>
+<div id="app"><main class="loading"><div class="loading-letter" aria-hidden="true"><span class="brand-icon"><span>♥</span></span></div><h1>The Little Letter Club</h1><p class="loading-status" role="status">Opening your little postbox…</p><div class="loading-track" role="progressbar" aria-label="Connecting to the Little Letter Club"><span></span></div><div class="loading-followup"><p class="loading-slow" role="status">It's taking a little longer than usual. Please keep waiting. ♡</p><a class="loading-retry" href="./">Still waiting? Try again ↻</a></div></main></div>
 <div id="stamp-celebration" role="status" aria-live="polite"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>
