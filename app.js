@@ -62,7 +62,7 @@ const unread=()=>state.letters.filter(l=>isIncoming(l)&&!l.readAt&&!l.pending);
 const stampFor=s=>stamps.find(v=>v[0]===s)?.[1]||'💌';
 const paperFor=p=>papers.some(v=>v[0]===p)?p:'sunshine';
 const date=ts=>new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'}).format(ts||Date.now());
-const localClock=member=>{try{return new Intl.DateTimeFormat(undefined,{timeZone:member?.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone,hour:'numeric',minute:'2-digit'}).format(new Date());}catch{return '—';}};
+const localClock=member=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:member?.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone,hour:'numeric',minute:'2-digit',hour12:true}).format(new Date()).replace(/\s+/g,'').toLowerCase();}catch{return '—';}};
 const copy=(str)=>esc(str);
 function toast(message){const node=$('#toast');node.textContent=message;node.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('visible'),4200);}
 function badge(){if(navigator.setAppBadge){(unread().length?navigator.setAppBadge(unread().length):navigator.clearAppBadge?.())?.catch(()=>{});}}
