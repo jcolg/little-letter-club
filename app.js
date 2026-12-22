@@ -192,6 +192,7 @@ async function reveal(){
   finally{opening.loadingPhotos=false;if(state.opened===opening){render();$('.close-modal')?.focus();}}
 }
 async function onAuth(user){
+  if(user&&document.activeElement?.matches?.('#login-form input'))document.activeElement.blur();
   const epoch=++state.epoch;
   state.watch?.();state.watch=null;state.uid=null;state.members=[];state.letters=[];state.draft=null;state.opened=null;state.connected=false;state.busy=false;state.view='home';lastUnread=null;lastCompleted=null;clearTimeout(celebrationTimer);$('#stamp-celebration')?.classList.remove('visible');document.body.classList.remove('modal-open');
   if(!user){state.sessionError='';render();badge();return;}
@@ -213,6 +214,9 @@ async function onAuth(user){
       if(state.view==='compose'&&$('#compose-form'))updateLiveBits();else render();
     },err=>{if(epoch!==state.epoch)return;state.connected=false;state.letters=[];state.opened=null;state.draft=null;state.view='home';render();toast('Could not load letters. Check the connection and Firebase rules.');});
     render();
+    // A password autofill/keyboard may have scrolled the login form down.
+    // Start the authenticated home page at the top.
+    window.scrollTo(0,0);
   }catch(err){if(epoch!==state.epoch)return;await state.backend.signOut().catch(()=>{});state.sessionError='This account is not invited, or the club is not set up yet. Ask the organiser to check the member profiles and rules.';render();}
 }
 function encodePhoto(img,quarterTurns=0){
@@ -301,7 +305,7 @@ app.addEventListener('change',async e=>{
 });
 app.addEventListener('submit',async e=>{
   if(e.target.id==='login-form'){
-    e.preventDefault();if(state.signing)return;const data=new FormData(e.target);state.signing=true;const submit=e.target.querySelector('button[type=submit]');submit.disabled=true;submit.textContent='Opening…';
+    e.preventDefault();if(state.signing)return;const data=new FormData(e.target);if(document.activeElement?.matches?.('#login-form input'))document.activeElement.blur();state.signing=true;const submit=e.target.querySelector('button[type=submit]');submit.disabled=true;submit.textContent='Opening…';
     try{await state.backend.signIn(String(data.get('email')).trim(),String(data.get('password')));}
     catch{state.signing=false;state.sessionError='Could not sign in. Check your email and password, or ask your grown-up for help.';render();}
     finally{state.signing=false;if(submit.isConnected){submit.disabled=false;submit.textContent='Open my postbox ↗';}}

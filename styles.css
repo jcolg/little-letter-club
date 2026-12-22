@@ -126,3 +126,8 @@
 .big-delivery-toggle.enabled{background:#e5f2de;border-color:#bfd8ae;color:#436a3b}
 .big-delivery-toggle:disabled{opacity:.5;cursor:default}
 @media(max-width:570px){.big-delivery-toggle{min-height:44px}}
+
+/* iOS focuses small text inputs by zooming the visual viewport. Keep text
+   readable without restricting the user's ability to pinch-zoom. */
+.login-form input{font-size:max(16px,1em)}
+@media(max-width:850px){.stamp-collection-select{font-size:max(16px,1em)}}
