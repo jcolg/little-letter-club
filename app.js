@@ -3,7 +3,15 @@ const $ = (sel,root=document)=>root.querySelector(sel);
 const app=$('#app');
 const esc=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const papers=[['sunshine','☀️','Sunshine'],['berry','🍓','Berry sweet'],['lilac','🦋','Lilac dream'],['sky','☁️','Blue skies'],['mint','🌿','Garden party']];
-const stamps=[['heart','💌'],['butterfly','🦋'],['flower','🌸'],['star','⭐'],['moon','🌙'],['rainbow','🌈'],['koala','🐨'],['globe','🌏']];
+const stampCollections=[
+  {"id":"christmas","name":"Christmas","icon":"🎄","stamps":[["christmas-tree","🎄","Tree"],["christmas-santa","🎅","Santa"],["christmas-present","🎁","Present"],["christmas-snowman","⛄","Snowman"],["christmas-reindeer","🦌","Reindeer"],["christmas-snowflake","❄️","Snowflake"],["christmas-bell","🔔","Bell"],["christmas-candle","🕯️","Candle"]]},
+  {"id":"original","name":"Little Letter Club","icon":"💌","stamps":[["heart","💌","Love letter"],["butterfly","🦋","Butterfly"],["flower","🌸","Flower"],["star","⭐","Star"],["moon","🌙","Moon"],["rainbow","🌈","Rainbow"],["koala","🐨","Koala"],["globe","🌏","Globe"]]},
+  {"id":"treats","name":"Sweet treats","icon":"🧁","stamps":[["treat-strawberry","🍓","Strawberry"],["treat-cupcake","🧁","Cupcake"],["treat-lollipop","🍭","Lollipop"],["treat-cherries","🍒","Cherries"],["treat-icecream","🍦","Ice cream"],["treat-cookie","🍪","Cookie"],["treat-donut","🍩","Doughnut"],["treat-chocolate","🍫","Chocolate"]]},
+  {"id":"animals","name":"Animal adventures","icon":"🐼","stamps":[["animal-dog","🐶","Dog"],["animal-fox","🦊","Fox"],["animal-panda","🐼","Panda"],["animal-owl","🦉","Owl"],["animal-turtle","🐢","Turtle"],["animal-cat","🐱","Cat"],["animal-rabbit","🐰","Rabbit"],["animal-frog","🐸","Frog"]]},
+  {"id":"ocean","name":"Under the sea","icon":"🐚","stamps":[["ocean-shell","🐚","Shell"],["ocean-dolphin","🐬","Dolphin"],["ocean-jellyfish","🪼","Jellyfish"],["ocean-octopus","🐙","Octopus"],["ocean-fish","🐠","Fish"],["ocean-whale","🐋","Whale"],["ocean-crab","🦀","Crab"],["ocean-coral","🪸","Coral"]]},
+  {"id":"world","name":"Around the world","icon":"✈️","stamps":[["world-australia","🇦🇺","Australia"],["world-usa","🇺🇸","USA"],["world-plane","✈️","Airplane"],["world-map","🗺️","Map"],["world-statue","🗽","New York"],["world-suitcase","🧳","Suitcase"],["world-compass","🧭","Compass"],["world-mountain","🏔️","Mountains"]]}
+];
+const stamps=stampCollections.flatMap(c=>c.stamps);
 const stickerCategories=[["love","💗 Love & sparkle",["💖","💕","💌","🩷","💜","💗","✨","🌟","🎀","⭐","💫","💝"]],["animals","🐨 Animals",["🐨","🐶","🐱","🐰","🦋","🐢","🐣","🦄","🐼","🦊","🐝","🐸"]],["nature","🌸 Nature",["🌸","🌻","🌷","🌈","🍄","🌿","🌙","☀️","🌼","🌺","☁️","🍀"]],["treats","🍓 Sweet treats",["🍓","🧁","🍒","🍦","🍪","🍩","🍉","🍭","🍫","🫐","🍬","🍰"]],["fun","🎉 Fun & celebrations",["🎉","🪩","🎁","🎂","🎧","🫧","🎨","🛼","🎈","🎄","🎵","🪄"]]];
 const stickers = stickerCategories.flatMap(category=>category[2]);
 const stickerCap=300; // generous technical limit, not a visible six-sticker quota
@@ -53,20 +61,52 @@ function stickerPicker(d){
   return `<section id="sticker-picker" class="sticker-picker"><h3>Stickers <small>${d.stickers.length?d.stickers.length+' added':''}</small></h3><p class="sticker-hint">Tap a sticker to add it. Add your favourites again and again!</p><div class="sticker-categories" role="group" aria-label="Sticker categories">${stickerCategories.map(([id,label])=>`<button type="button" class="sticker-category ${category[0]===id?'active':''}" aria-pressed="${category[0]===id}" data-action="sticker-category" data-value="${id}">${label}</button>`).join('')}</div><div class="sticker-options">${category[2].map(emoji=>`<button type="button" data-action="sticker" data-value="${emoji}" aria-label="Add sticker ${emoji}">${emoji}</button>`).join('')}</div>${d.stickers.length?`<button type="button" class="btn secondary sticker-arrange-btn" data-action="jump-paper">Arrange on letter ↗</button>`:''}</section>`;
 }
 const state={backend:null,uid:null,members:[],letters:[],view:'home',filter:'received',draft:null,opened:null,loading:true,connected:false,signing:false,busy:false,epoch:0,watch:null,sessionError:''};
-let toastTimer, lastUnread=null;
+let toastTimer, lastUnread=null, lastCompleted=null;
 const me=()=>state.members.find(m=>m.id===state.uid);
 const friend=()=>state.members.find(m=>m.id!==state.uid);
 const name=id=>state.members.find(m=>m.id===id)?.name||'Pen pal';
 const isIncoming=l=>l.recipientId===state.uid;
 const unread=()=>state.letters.filter(l=>isIncoming(l)&&!l.readAt&&!l.pending);
 const stampFor=s=>stamps.find(v=>v[0]===s)?.[1]||'💌';
+// Collections are derived from confirmed shared letters, never from local counters.
+function stampProgress(){
+  const used=new Set(state.letters.filter(l=>!l.pending).map(l=>l.stamp));
+  const sets=stampCollections.map(c=>({...c,count:c.stamps.filter(([id])=>used.has(id)).length}));
+  const firstIncomplete=sets.findIndex(c=>c.count<c.stamps.length);
+  const completed=firstIncomplete===-1?sets.length:firstIncomplete;
+  const unlocked=sets.slice(0,Math.min(completed+1,sets.length));
+  return {used,sets,completed,unlocked,active:unlocked.at(-1)};
+}
+function defaultStamp(collection,used){
+  return (collection.stamps.find(([id])=>!used.has(id))||collection.stamps[0])[0];
+}
+function stampPicker(d){
+  const {used,unlocked,active}=stampProgress();
+  const c=unlocked.find(c=>c.id===d.stampCollection)||active;
+  const selected=c.stamps.some(([id])=>id===d.stamp)?d.stamp:defaultStamp(c,used);
+  d.stampCollection=c.id;d.stamp=selected;
+  return `<section id="stamp-picker" data-progress="${unlocked.map(c=>c.count).join(',')}"><h3>Pick a postage stamp</h3><label class="sr-only" for="stamp-collection-select">Choose stamp collection</label><select id="stamp-collection-select" class="stamp-collection-select" ${state.busy?'disabled':''}>${unlocked.map(set=>`<option value="${set.id}" ${set.id===c.id?'selected':''}>${set.icon} ${set.name} (${set.count}/${set.stamps.length})</option>`).join('')}</select><p class="stamp-picker-hint">${c.count===c.stamps.length?'Collection complete! Keep using your favourites.':c.id===stampCollections.at(-1).id?'Collect all '+c.stamps.length+' stamps to finish the last collection.':'Use all '+c.stamps.length+' different stamps together to unlock the next collection.'}</p><div class="stamp-options">${c.stamps.map(([id,emoji,label])=>`<button type="button" class="stamp-choice ${d.stamp===id?'chosen':''} ${used.has(id)?'stamp-used':''}" data-action="stamp" data-value="${id}" aria-label="${label} stamp${used.has(id)?', collected':''}" title="${label}" aria-pressed="${d.stamp===id}" ${state.busy?'disabled':''}>${emoji}${used.has(id)?'<span class="stamp-check" aria-hidden="true">✓</span>':''}</button>`).join('')}</div></section>`;
+}
+function stampBook(){
+  const {used,sets,completed,unlocked}=stampProgress();
+  return `<section class="stamp-shelf"><div class="section-heading"><div><h2>Our stamp collections</h2><p>${completed} of ${sets.length} collections completed together.</p></div></div>${unlocked.map(c=>`<section class="stamp-book ${c.id==='christmas'?'christmas-book':''} ${c.count===c.stamps.length?'complete-book':''}"><div><h3>${c.icon} ${c.name}</h3><p>${c.count} of ${c.stamps.length} stamps collected</p><div class="collection-progress" role="progressbar" aria-label="${c.name} progress" aria-valuemin="0" aria-valuemax="${c.stamps.length}" aria-valuenow="${c.count}"><span style="width:${c.count/c.stamps.length*100}%"></span></div>${c.count===c.stamps.length?'<p class="collection-complete">✨ Collection complete!</p>':'<p class="collection-tip">Pick a different stamp on your next letter.</p>'}</div><div class="stamp-collection">${c.stamps.map(([id,e,label])=>`<div class="collector-stamp ${used.has(id)?'collected':''}" title="${label}"><span aria-hidden="true">${used.has(id)?e:'☆'}</span><small>${label}</small><span class="sr-only">${used.has(id)?'Collected':'Not yet collected'}</span></div>`).join('')}</div></section>`).join('')}${unlocked.length<sets.length?`<div class="stamp-locked"><span aria-hidden="true">🔒</span><div><strong>Next up: ${sets[unlocked.length].name}</strong><small>Finish your current collection together to unlock it.</small></div></div>`:'<p class="collection-complete">All collections unlocked! Keep sending your favourite stamps. ♡</p>'}</section>`;
+}
+let celebrationTimer;
+function celebrateStamps(completed){
+  const node=$('#stamp-celebration');if(!node)return;
+  const done=stampCollections[completed-1],next=stampCollections[completed];
+  node.innerHTML=`<div class="celebration-confetti" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="--x:${(i*37)%100}%;--delay:${i%6*.09}s;--turn:${i%2?1:-1};--colour:${['#ee83b3','#e7b64c','#a58ae3','#75c9a4','#72b4e7'][i%5]}"></i>`).join('')}</div><div class="celebration-message"><span aria-hidden="true">🎉</span><div><strong>${done.name} complete!</strong><small>${next?next.icon+' '+next.name+' stamps unlocked!':'You collected every stamp together!'}</small></div></div>`;
+  node.classList.remove('visible');void node.offsetWidth;node.classList.add('visible');
+  clearTimeout(celebrationTimer);celebrationTimer=setTimeout(()=>node.classList.remove('visible'),5000);
+}
+
 const paperFor=p=>papers.some(v=>v[0]===p)?p:'sunshine';
 const date=ts=>new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'}).format(ts||Date.now());
 const localClock=member=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:member?.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone,hour:'numeric',minute:'2-digit',hour12:true}).format(new Date()).replace(/\s+/g,'').toLowerCase();}catch{return '—';}};
 const copy=(str)=>esc(str);
 function toast(message){const node=$('#toast');node.textContent=message;node.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('visible'),4200);}
 function badge(){if(navigator.setAppBadge){(unread().length?navigator.setAppBadge(unread().length):navigator.clearAppBadge?.())?.catch(()=>{});}}
-function freshDraft(){return {title:'',body:'',paper:'sunshine',stamp:'heart',stickers:[],stickerPositions:[],stickerCategory:'love',selectedSticker:null,arranging:false,photos:[],uploading:false};}
+function freshDraft(){const {active,used}=stampProgress();return {title:'',body:'',paper:'sunshine',stampCollection:active.id,stamp:defaultStamp(active,used),stickers:[],stickerPositions:[],stickerCategory:'love',selectedSticker:null,arranging:false,photos:[],uploading:false};}
 function view(v){if(state.busy)return;state.opened=null;state.view=v;render();window.scrollTo({top:0,behavior:'instant'}); }
 const button=(label,action,cls='primary',extra='')=>`<button class="btn ${cls}" data-action="${action}" ${extra}>${label}</button>`;
 function logo(){return `<div class="brand"><span class="brand-icon" aria-hidden="true"><span>♥</span></span><div><strong>the little</strong><strong>letter club<span class="tiny-star">✦</span></strong></div></div>`;}
@@ -97,12 +137,11 @@ function mailbox(){
   return `<section class="page-header"><div><div class="eyebrow">✦ YOUR AIRMAIL</div><h1>My little postbox <span>💌</span></h1><p>Every envelope has a story inside.</p></div>${button('✎ Write a letter','compose')}</section><div class="tabs" role="group" aria-label="Filter letters">${[['received','Received'],['sent','Sent'],['all','All letters']].map(([v,t])=>`<button aria-pressed="${state.filter===v}" data-action="filter" data-filter="${v}" class="${state.filter===v?'selected':''}">${t}${v==='received'&&unread().length?` <span>${unread().length}</span>`:''}</button>`).join('')}</div>${filtered.length?`<div class="letters-grid wide">${filtered.map(envelopeCard).join('')}</div>`:empty('📮','Nothing in this postbox yet','Little letters will appear here as soon as they arrive.','compose','Write a letter')}`;
 }
 function composer(){
-  const d=state.draft??=freshDraft(), disabled=state.busy||d.uploading||!state.connected;
-  return `<section class="page-header"><div><div class="eyebrow">✦ FROM YOUR HEART</div><h1>Write a little letter <span>✎</span></h1><p>To ${esc(friend()?.name)} · sent with love across the world</p></div><button class="text-action" data-action="discard">Discard draft</button></section><form id="compose-form" class="compose-layout"><div class="compose-main">${stickerTools(d)}<div id="writing-paper" class="writing-paper paper-${paperFor(d.paper)}"><div class="paper-header"><span>PRIVATE AIRMAIL</span><span class="big-stamp">${stampFor(d.stamp)}</span></div><label class="paper-label" for="letter-title">Give your letter a title</label><input id="letter-title" name="title" maxlength="80" required placeholder="My little adventure…" value="${esc(d.title)}"><div class="paper-divider"></div><label class="sr-only" for="letter-body">Your letter</label><textarea id="letter-body" name="body" maxlength="8000" rows="11" required placeholder="Dear ${esc(friend()?.name)},&#10;&#10;Today I wanted to tell you…">${esc(d.body)}</textarea><div class="paper-footer"><span>With love, ${esc(me()?.name)} ♡</span></div>${stickerLayer(d.stickers,d.stickerPositions,true,d)}</div><section class="attachment-box"><div class="section-heading"><div><h3>Little snapshots</h3><p>Attach up to four photos.</p></div><label class="btn secondary photo-add ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}">＋ Add photos<input id="photo-input" type="file" accept="image/*" multiple ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}></label></div>${d.uploading?'<p role="status">Getting your photos ready…</p>':''}<div class="photo-grid">${d.photos.map((p,i)=>`<div class="photo-preview"><img src="${p}" alt="Attached photo ${i+1}"><div class="photo-actions"><button class="photo-rotate" data-action="rotate-photo" data-index="${i}" type="button" aria-label="Rotate photo ${i+1} clockwise" ${d.uploading||state.busy?'disabled':''}>↻ Rotate</button><button class="photo-remove" data-action="remove-photo" data-index="${i}" type="button" aria-label="Remove photo ${i+1}" ${d.uploading||state.busy?'disabled':''}>×</button></div></div>`).join('')}</div><small>Photos are resized for fast, private sharing.</small></section></div><aside class="decorate-panel"><h2>Make it yours <span>✿</span></h2><p>Pick your favourite little details.</p><h3>Letter paper</h3><div class="paper-options">${papers.map(([id,emoji,label])=>`<button type="button" class="paper-choice paper-${id} ${d.paper===id?'chosen':''}" data-action="paper" data-value="${id}" aria-pressed="${d.paper===id}"><span>${emoji}</span><small>${label}</small></button>`).join('')}</div><h3>Pick a postage stamp</h3><div class="stamp-options">${stamps.map(([id,emoji])=>`<button type="button" class="stamp-choice ${d.stamp===id?'chosen':''}" data-action="stamp" data-value="${id}" aria-label="${id} stamp" aria-pressed="${d.stamp===id}">${emoji}</button>`).join('')}</div>${stickerPicker(d)}<div class="send-box"><p>Ready to send a little happiness?</p><button class="btn primary send-btn" type="submit" ${disabled?'disabled':''}>${state.busy?'Sending securely…':'Seal & send ↗'}</button><small>Only the two invited members can read your letters.</small></div></aside></form>`;
+  const d=state.draft??=freshDraft(), disabled=state.busy||d.uploading||!state.connected, picker=stampPicker(d);
+  return `<section class="page-header"><div><div class="eyebrow">✦ FROM YOUR HEART</div><h1>Write a little letter <span>✎</span></h1><p>To ${esc(friend()?.name)} · sent with love across the world</p></div><button class="text-action" data-action="discard">Discard draft</button></section><form id="compose-form" class="compose-layout"><div class="compose-main">${stickerTools(d)}<div id="writing-paper" class="writing-paper paper-${paperFor(d.paper)}"><div class="paper-header"><span>PRIVATE AIRMAIL</span><span class="big-stamp">${stampFor(d.stamp)}</span></div><label class="paper-label" for="letter-title">Give your letter a title</label><input id="letter-title" name="title" maxlength="80" required placeholder="My little adventure…" value="${esc(d.title)}"><div class="paper-divider"></div><label class="sr-only" for="letter-body">Your letter</label><textarea id="letter-body" name="body" maxlength="8000" rows="11" required placeholder="Dear ${esc(friend()?.name)},&#10;&#10;Today I wanted to tell you…">${esc(d.body)}</textarea><div class="paper-footer"><span>With love, ${esc(me()?.name)} ♡</span></div>${stickerLayer(d.stickers,d.stickerPositions,true,d)}</div><section class="attachment-box"><div class="section-heading"><div><h3>Little snapshots</h3><p>Attach up to four photos.</p></div><label class="btn secondary photo-add ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}">＋ Add photos<input id="photo-input" type="file" accept="image/*" multiple ${d.photos.length>=4||d.uploading||state.busy?'disabled':''}></label></div>${d.uploading?'<p role="status">Getting your photos ready…</p>':''}<div class="photo-grid">${d.photos.map((p,i)=>`<div class="photo-preview"><img src="${p}" alt="Attached photo ${i+1}"><div class="photo-actions"><button class="photo-rotate" data-action="rotate-photo" data-index="${i}" type="button" aria-label="Rotate photo ${i+1} clockwise" ${d.uploading||state.busy?'disabled':''}>↻ Rotate</button><button class="photo-remove" data-action="remove-photo" data-index="${i}" type="button" aria-label="Remove photo ${i+1}" ${d.uploading||state.busy?'disabled':''}>×</button></div></div>`).join('')}</div><small>Photos are resized for fast, private sharing.</small></section></div><aside class="decorate-panel"><h2>Make it yours <span>✿</span></h2><p>Pick your favourite little details.</p><h3>Letter paper</h3><div class="paper-options">${papers.map(([id,emoji,label])=>`<button type="button" class="paper-choice paper-${id} ${d.paper===id?'chosen':''}" data-action="paper" data-value="${id}" aria-pressed="${d.paper===id}"><span>${emoji}</span><small>${label}</small></button>`).join('')}</div>${picker}${stickerPicker(d)}<div class="send-box"><p>Ready to send a little happiness?</p><button class="btn primary send-btn" type="submit" ${disabled?'disabled':''}>${state.busy?'Sending securely…':'Seal & send ↗'}</button><small>Only the two invited members can read your letters.</small></div></aside></form>`;
 }
 function memories(){
-  const used=[...new Set(state.letters.map(l=>l.stamp))];
-  return `<section class="page-header"><div><div class="eyebrow">✦ KEEP THE LITTLE THINGS</div><h1>Our memory book <span>♡</span></h1><p>Little stories becoming a whole collection of memories.</p></div>${button('↓ Export memories','export','secondary',state.busy?'disabled':'')}</section><section class="stamp-book"><div><h2>Our stamp collection</h2><p>${used.length} of ${stamps.length} stamps collected from your letters.</p></div><div class="stamp-collection">${stamps.map(([id,e])=>`<div class="collector-stamp ${used.includes(id)?'collected':''}" title="${id}"><span>${used.includes(id)?e:'☆'}</span><small>${id}</small></div>`).join('')}</div></section><section class="section"><div class="section-heading"><div><h2>All our letters</h2><p>Open any memory to read it and see its photographs.</p></div></div>${state.letters.length?`<div class="letters-grid wide">${state.letters.map(envelopeCard).join('')}</div>`:empty('✨','Your story starts here','Every letter becomes a memory.','compose','Write a letter')}</section>`;
+  return `<section class="page-header"><div><div class="eyebrow">✦ KEEP THE LITTLE THINGS</div><h1>Our memory book <span>♡</span></h1><p>Little stories becoming a whole collection of memories.</p></div>${button('↓ Export memories','export','secondary',state.busy?'disabled':'')}</section>${stampBook()}<section class="section"><div class="section-heading"><div><h2>All our letters</h2><p>Open any memory to read it and see its photographs.</p></div></div>${state.letters.length?`<div class="letters-grid wide">${state.letters.map(envelopeCard).join('')}</div>`:empty('✨','Your story starts here','Every letter becomes a memory.','compose','Write a letter')}</section>`;
 }
 function helpMarkup(publicPage=false){
   return `<section class="page-header"><div><div class="eyebrow">✦ FOR YOU AND YOUR GROWN-UP</div><h1>Take your postbox everywhere <span>✿</span></h1><p>Make the club feel like an app on your iPhone.</p></div></section><div class="help-layout"><section class="help-card"><h2>iPhone · Add to Home Screen</h2><ol class="steps"><li><strong>Open this website in Safari.</strong><p>Use the Safari app, rather than an in-app browser in Messages or Instagram.</p></li><li><strong>Open the Share menu.</strong><p>Tap the square with the up arrow. If it isn't visible, tap the page menu or three dots first.</p></li><li><strong>Choose Add to Home Screen.</strong><p>Scroll down. If needed, tap Edit Actions and add this option.</p></li><li><strong>Tap Add.</strong><p>If you see “Open as Web App”, turn it on first.</p></li><li><strong>Find the little envelope icon.</strong><p>Open Letter Club from the home screen and sign in with your invited account.</p></li></ol><div class="install-icon"><img src="./assets/icon-180.png" alt="Letter Club app icon"><span>Letter Club</span></div></section><section class="help-card"><h2>Good to know</h2><h3>How do I know when I have mail?</h3><p>Open your postbox and look for the new-letter badge. While the app is open, new letters arrive automatically. This launch does not send alerts while the app is closed.</p><h3>Who can see my letters?</h3><p>Only the two invited club accounts (and the responsible project administrator). Never share your password. Ask your grown-up about photos before uploading.</p><h3>Can't sign in?</h3><p>Ask your grown-up to check the email and password, or use the password reset link on the sign-in screen.</p><h3>Adding photos</h3><p>Choose Add photos while writing. Pick up to 4 images. If a format fails, use a JPEG, PNG or screenshot.</p><p><a href="https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios" target="_blank" rel="noopener noreferrer">Official Apple instructions ↗</a></p>${publicPage?button('Back to sign in','back-login','secondary'):button('Sign out','sign-out','secondary')}</section></div>`;
@@ -120,6 +159,11 @@ function updateLiveBits(){
   const mail=$('.top-mail');if(mail){const old=mail.querySelector('i');if(old)old.remove();if(n){const i=document.createElement('i');i.textContent=n;mail.append(i);}mail.setAttribute('aria-label',`Postbox, ${n} unread letters`);}
   const ctx=$('.top-context');if(ctx)ctx.innerHTML=`<span class="live-dot ${state.connected?'':'offline'}"></span> ${state.backend.demo?'Local demo':state.connected?'Private club · online':'Connecting…'}`;
   const send=$('.send-btn');if(send)send.disabled=state.busy||state.draft?.uploading||!state.connected;
+  const picker=$('#stamp-picker'),progress=stampProgress();
+  if(picker&&state.draft&&picker.dataset.progress!==progress.unlocked.map(c=>c.count).join(',')){
+    picker.outerHTML=stampPicker(state.draft);
+    const stamp=$('.writing-paper .big-stamp');if(stamp)stamp.textContent=stampFor(state.draft.stamp);
+  }
 }
 function sizePolaroid(img){
   if(!img?.naturalWidth||!img.naturalHeight)return;
@@ -148,7 +192,7 @@ async function reveal(){
 }
 async function onAuth(user){
   const epoch=++state.epoch;
-  state.watch?.();state.watch=null;state.uid=null;state.members=[];state.letters=[];state.draft=null;state.opened=null;state.connected=false;state.busy=false;state.view='home';lastUnread=null;document.body.classList.remove('modal-open');
+  state.watch?.();state.watch=null;state.uid=null;state.members=[];state.letters=[];state.draft=null;state.opened=null;state.connected=false;state.busy=false;state.view='home';lastUnread=null;lastCompleted=null;clearTimeout(celebrationTimer);$('#stamp-celebration')?.classList.remove('visible');document.body.classList.remove('modal-open');
   if(!user){state.sessionError='';render();badge();return;}
   app.innerHTML=`<div class="loading">${logo()}<p>Unlocking your private postbox…</p></div>`;
   try{
@@ -158,7 +202,12 @@ async function onAuth(user){
       if(epoch!==state.epoch)return;
       state.letters=letters;state.connected=!fromCache;const n=unread().length;
       if(lastUnread!==null&&n>lastUnread&&!fromCache)toast('💌 Special delivery! You have a new letter.');
-      if(!fromCache)lastUnread=n;
+      if(!fromCache){
+        lastUnread=n;
+        const {completed}=stampProgress();
+        if(lastCompleted!==null&&completed>lastCompleted)celebrateStamps(completed);
+        lastCompleted=completed;
+      }
       badge();
       if(state.view==='compose'&&$('#compose-form'))updateLiveBits();else render();
     },err=>{if(epoch!==state.epoch)return;state.connected=false;state.letters=[];state.opened=null;state.draft=null;state.view='home';render();toast('Could not load letters. Check the connection and Firebase rules.');});
@@ -216,6 +265,11 @@ async function exportMemories(){
 }
 app.addEventListener('input',e=>{if(state.draft&&e.target.name==='title')state.draft.title=e.target.value;if(state.draft&&e.target.name==='body')state.draft.body=e.target.value;});
 app.addEventListener('change',async e=>{
+  if(e.target.id==='stamp-collection-select'&&state.draft&&!state.busy){
+    const {unlocked,used}=stampProgress(),c=unlocked.find(c=>c.id===e.target.value);
+    if(c){state.draft.stampCollection=c.id;state.draft.stamp=defaultStamp(c,used);render();$('#stamp-collection-select')?.focus?.({preventScroll:true});}
+    return;
+  }
   if(e.target.id!=='photo-input'||!state.draft)return;
   const draft=state.draft,files=[...e.target.files].slice(0,4-draft.photos.length);if(e.target.files.length>files.length)toast('A letter can have up to four photos.');
   draft.uploading=true;render();
@@ -262,7 +316,7 @@ app.addEventListener('click',async e=>{
   else if(a==='reply'){state.opened=null;document.body.classList.remove('modal-open');view('compose');}
   else if(a==='discard'){if(!state.draft||confirm('Discard this unsent letter?')){state.draft=freshDraft();render();}}
   else if(a==='paper'&&!state.busy){state.draft.paper=target.dataset.value;render();}
-  else if(a==='stamp'&&!state.busy){state.draft.stamp=target.dataset.value;render();}
+  else if(a==='stamp'&&!state.busy){const d=state.draft;if(!d||!stampProgress().unlocked.some(c=>c.id===d.stampCollection&&c.stamps.some(([id])=>id===target.dataset.value)))return;d.stamp=target.dataset.value;render();}
   else if(a==='sticker-category'&&!state.busy){
     const d=state.draft;if(!d||!stickerCategories.some(c=>c[0]===target.dataset.value))return;
     d.stickerCategory=target.dataset.value;render();

@@ -84,3 +84,39 @@
   .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .photo-preview .photo-actions button{min-height:44px;min-width:40px}
 }
+
+/* Unlockable stamp collections: show completed albums without resetting them. */
+.stamp-collection-select{width:100%;padding:10px 9px;border:1px solid #dfd2e9;border-radius:9px;background:#f5edff;color:#533878;font:inherit;font-size:.86rem;font-weight:700;margin:0 0 6px;cursor:pointer}
+.stamp-picker-hint{font-size:.76rem!important;line-height:1.4;margin:0 0 10px!important;color:#756580}
+.stamp-choice{position:relative;min-width:0;min-height:46px}
+.stamp-choice.stamp-used{background:#fcf0f5;border-color:#daa6c2}
+.stamp-check{position:absolute;top:1px;right:3px;color:#774c91;font:700 10px/1.1 system-ui,sans-serif}
+.stamp-shelf{display:grid;gap:14px;margin:0 0 26px}
+.stamp-shelf .section-heading{margin:0}
+.stamp-book h3{font-family:Georgia,serif;font-size:clamp(1.3rem,2.6vw,1.8rem);line-height:1.2;margin:0}
+.christmas-book{background:#eaf3df;border-color:#bed3ac}
+.christmas-book .collector-stamp.collected{background:#fbe2e5;border-color:#d99aac;color:#8c4864}
+.complete-book{border-color:#c6d7a9}
+.collection-progress{height:9px;overflow:hidden;border-radius:30px;background:#e2d5b8;margin-top:12px;max-width:290px}
+.collection-progress span{display:block;height:100%;background:#8e65bf;border-radius:inherit;transition:width .3s ease}
+.christmas-book .collection-progress{background:#d1dfbf}
+.christmas-book .collection-progress span{background:#759e6b}
+.collection-complete{color:#597d48!important;font-size:.9rem;font-weight:800}
+.collection-tip{font-size:.78rem;color:#796f82}
+.collector-stamp small{line-height:1.2;overflow-wrap:anywhere;max-width:100%;font-weight:600}
+.stamp-locked{display:flex;align-items:center;gap:13px;background:#f0e9fa;border:1px dashed #c4afdc;border-radius:13px;padding:14px;color:#6a4a8e}
+.stamp-locked>span{font-size:23px}
+.stamp-locked small{display:block;font-size:.76rem;color:#786688;margin-top:3px}
+#stamp-celebration{display:none;position:fixed;inset:0;z-index:45;pointer-events:none}
+#stamp-celebration.visible{display:block}
+.celebration-message{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 28px);background:#fff8df;border:2px solid #e8bd65;border-radius:16px;padding:13px 18px;box-shadow:0 8px 23px #46364b26;animation:stamp-party-in .28s ease-out}
+.celebration-message>span{font-size:30px}
+.celebration-message strong,.celebration-message small{display:block}
+.celebration-message strong{color:#4a365b;line-height:1.25}
+.celebration-message small{color:#776383;margin-top:3px;font-size:.82rem}
+.celebration-confetti{position:absolute;inset:0;overflow:hidden}
+.celebration-confetti i{position:absolute;left:var(--x);top:-18px;width:9px;height:14px;border-radius:2px;background:var(--colour);animation:stamp-confetti 2.4s var(--delay) ease-out both}
+@keyframes stamp-party-in{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes stamp-confetti{from{opacity:1;transform:rotate(0)}80%{opacity:.9}to{opacity:0;transform:translate(calc(var(--turn)*32px),95vh) rotate(calc(var(--turn)*490deg))}}
+@media(max-width:570px){.stamp-shelf{gap:11px}.stamp-book .stamp-collection{margin-top:14px}.stamp-choice{min-height:44px}.stamp-collection-select{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){.celebration-confetti{display:none}.celebration-message,.collection-progress span{animation:none;transition:none}}
