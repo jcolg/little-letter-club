@@ -1,7 +1,7 @@
 // Replace ONLY this object with the web app configuration from Firebase Console.
 // It is public client configuration, not a private service-account key.
 // Never put passwords, member names, email addresses or Admin SDK keys here.
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyBzJizW6a0rdnv2vADozn85_B1KYUzozhk",
   authDomain: "the-little-letter-club.firebaseapp.com",
   projectId: "the-little-letter-club",
