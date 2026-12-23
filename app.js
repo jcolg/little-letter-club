@@ -182,6 +182,51 @@ function render(){
   document.querySelectorAll('.reader-photos .polaroid img').forEach(sizePolaroid);
   document.body.classList.toggle('modal-open',!!state.opened);
 }
+// Update the existing composer rather than replacing #app on every tap.
+// Keep the input nodes, focused controls, and the surrounding page alive.
+function syncComposerNode(current,next){
+  if(current.isEqualNode(next))return;
+  if(current.nodeType!==next.nodeType||current.nodeName!==next.nodeName||
+     (current.nodeType===1&&(current.id!==next.id||current.dataset.action!==next.dataset.action))){
+    current.replaceWith(next.cloneNode(true));return;
+  }
+  if(current.nodeType!==1){current.nodeValue=next.nodeValue;return;}
+  for(const attr of [...current.attributes])if(!next.hasAttribute(attr.name))current.removeAttribute(attr.name);
+  for(const attr of next.attributes)if(current.getAttribute(attr.name)!==attr.value)current.setAttribute(attr.name,attr.value);
+  const oldChildren=[...current.childNodes],newChildren=[...next.childNodes];
+  newChildren.forEach((child,i)=>{
+    if(oldChildren[i])syncComposerNode(oldChildren[i],child);
+    else current.append(child.cloneNode(true));
+  });
+  oldChildren.slice(newChildren.length).forEach(child=>child.remove());
+  if(current.tagName==='SELECT'&&current.value!==next.value)current.value=next.value;
+}
+function refreshComposer(anchorSelector){
+  const form=$('#compose-form');
+  if(!form){render();return;}
+  // Stickers can add a toolbar above the palette on narrow screens. Keep
+  // the section the user is interacting with at the same visible position.
+  const anchor=$(anchorSelector,form),top=anchor?.getBoundingClientRect().top;
+  const template=document.createElement('template');template.innerHTML=composer();
+  const next=$('#compose-form',template.content);
+  const paper=$('#writing-paper',form);
+  paper.className=$('#writing-paper',next).className;
+  const syncPart=(selector,parent,before=null)=>{
+    const old=$(selector,form),fresh=$(selector,next);
+    if(old&&fresh)syncComposerNode(old,fresh);
+    else if(old)old.remove();
+    else if(fresh)parent.insertBefore(fresh.cloneNode(true),before);
+  };
+  syncPart('.big-stamp');
+  syncPart('.sticker-tools',$('.compose-main',form),paper);
+  syncPart('.sticker-layer',paper);
+  for(const selector of ['.paper-options','#stamp-picker','#sticker-picker','.attachment-box','.send-box'])syncPart(selector);
+  const after=$(anchorSelector,form);
+  if(after&&Number.isFinite(top)){
+    const shift=after.getBoundingClientRect().top-top;
+    if(Math.abs(shift)>1)window.scrollTo({top:window.scrollY+shift,behavior:'instant'});
+  }
+}
 function closeReader(){state.opened=null;document.body.classList.remove('modal-open');render();}
 async function reveal(){
   const opening=state.opened;if(!opening||opening.revealed)return;
@@ -250,13 +295,13 @@ async function compress(file){
 async function rotatePhoto(index){
   const d=state.draft;
   if(!d||state.busy||d.uploading||!Number.isInteger(index)||!d.photos[index])return;
-  d.uploading=true;render();
+  d.uploading=true;refreshComposer('.attachment-box');
   try{
     const img=new Image();img.src=d.photos[index];await img.decode();
     const rotated=encodePhoto(img,1);
     if(state.draft===d)d.photos[index]=rotated;
   }catch{toast('Could not rotate that photo. Try adding it again.');}
-  finally{if(state.draft===d){d.uploading=false;if(state.view==='compose')render();}}
+  finally{if(state.draft===d){d.uploading=false;if(state.view==='compose')refreshComposer('.attachment-box');}}
 }
 function scrapbook(letters){
   // Standalone, printable HTML. No external fonts, scripts, images or links.
@@ -292,16 +337,16 @@ app.addEventListener('input',e=>{if(state.draft&&e.target.name==='title')state.d
 app.addEventListener('change',async e=>{
   if(e.target.id==='stamp-collection-select'&&state.draft&&!state.busy){
     const {unlocked,used}=stampProgress(),c=unlocked.find(c=>c.id===e.target.value);
-    if(c){state.draft.stampCollection=c.id;state.draft.stamp=defaultStamp(c,used);render();$('#stamp-collection-select')?.focus?.({preventScroll:true});}
+    if(c){state.draft.stampCollection=c.id;state.draft.stamp=defaultStamp(c,used);refreshComposer('#stamp-picker');}
     return;
   }
   if(e.target.id!=='photo-input'||!state.draft||state.draft.uploading||state.busy)return;
   const draft=state.draft,limit=photoLimit(draft),files=[...e.target.files].slice(0,Math.max(0,limit-draft.photos.length));
   if(e.target.files.length>files.length)toast(draft.bigDelivery?'A big delivery holds up to '+SPECIAL_PHOTOS+' photos.':'A normal letter holds four photos. Tap Big photo delivery to add more.');
-  draft.uploading=true;render();
+  draft.uploading=true;e.target.value='';refreshComposer('.attachment-box');
   let failed=0;
   for(const file of files){try{const photo=await compress(file);if(state.draft===draft)draft.photos.push(photo);}catch{failed++;}}
-  if(state.draft===draft){draft.uploading=false;if(state.view==='compose')render();if(failed)toast('Some photos could not be opened. Try JPEG, PNG, or a screenshot.');}
+  if(state.draft===draft){draft.uploading=false;if(state.view==='compose')refreshComposer('.attachment-box');if(failed)toast('Some photos could not be opened. Try JPEG, PNG, or a screenshot.');}
 });
 app.addEventListener('submit',async e=>{
   if(e.target.id==='login-form'){
@@ -342,29 +387,29 @@ app.addEventListener('click',async e=>{
   else if(a==='close-reader')closeReader();
   else if(a==='reply'){state.opened=null;document.body.classList.remove('modal-open');view('compose');}
   else if(a==='discard'){if(!state.draft||confirm('Discard this unsent letter?')){state.draft=freshDraft();render();}}
-  else if(a==='paper'&&!state.busy){state.draft.paper=target.dataset.value;render();}
-  else if(a==='stamp'&&!state.busy){const d=state.draft;if(!d||!stampProgress().unlocked.some(c=>c.id===d.stampCollection&&c.stamps.some(([id])=>id===target.dataset.value)))return;d.stamp=target.dataset.value;render();}
+  else if(a==='paper'&&!state.busy){state.draft.paper=target.dataset.value;refreshComposer('.paper-options');}
+  else if(a==='stamp'&&!state.busy){const d=state.draft;if(!d||!stampProgress().unlocked.some(c=>c.id===d.stampCollection&&c.stamps.some(([id])=>id===target.dataset.value)))return;d.stamp=target.dataset.value;refreshComposer('#stamp-picker');}
   else if(a==='sticker-category'&&!state.busy){
     const d=state.draft;if(!d||!stickerCategories.some(c=>c[0]===target.dataset.value))return;
-    d.stickerCategory=target.dataset.value;render();
+    d.stickerCategory=target.dataset.value;refreshComposer('#sticker-picker');
   }
   else if(a==='sticker'&&!state.busy){
     const d=state.draft,s=target.dataset.value;if(!d||!stickers.includes(s))return;
     if(d.stickers.length>=stickerCap){toast('Your letter is full of stickers! Remove one to add another.');return;}
     d.stickers.push(s);d.stickerPositions.push(initialPosition(d.stickers.length-1));
-    d.selectedSticker=d.stickers.length-1;d.arranging=true;render();
+    d.selectedSticker=d.stickers.length-1;d.arranging=true;refreshComposer('#sticker-picker');
   }
   else if(a==='toggle-arranging'&&!state.busy){
-    const d=state.draft;if(!d)return;d.arranging=!d.arranging;if(d.arranging&&d.selectedSticker===null&&d.stickers.length)d.selectedSticker=d.stickers.length-1;render();
+    const d=state.draft;if(!d)return;d.arranging=!d.arranging;if(d.arranging&&d.selectedSticker===null&&d.stickers.length)d.selectedSticker=d.stickers.length-1;refreshComposer('.sticker-tools');
   }
   else if(a==='jump-stickers'){$('#sticker-picker')?.scrollIntoView({behavior:'smooth',block:'start'});}
   else if(a==='jump-paper'&&!state.busy){
     const d=state.draft;if(!d)return;d.arranging=true;if(d.selectedSticker===null&&d.stickers.length)d.selectedSticker=d.stickers.length-1;
-    render();$('.sticker-tools')?.scrollIntoView({behavior:'smooth',block:'start'});
+    refreshComposer('.sticker-tools');$('.sticker-tools')?.scrollIntoView({behavior:'smooth',block:'start'});
   }
   else if(a==='select-sticker'&&!state.busy){
     const d=state.draft,i=Number(target.dataset.index);if(!d?.arranging||!d.stickers[i])return;
-    d.selectedSticker=i;render();focusSticker(i);
+    d.selectedSticker=i;refreshComposer('#writing-paper');focusSticker(i);
   }
   else if(['smaller-sticker','larger-sticker','rotate-sticker-left','rotate-sticker-right','remove-sticker'].includes(a)&&!state.busy){
     const d=state.draft,i=d?.selectedSticker;if(!d?.arranging||i===null||!d.stickerPositions[i])return;
@@ -377,15 +422,15 @@ app.addEventListener('click',async e=>{
       if(a==='rotate-sticker-left')p.rotation=((p.rotation-15+540)%360)-180;
       if(a==='rotate-sticker-right')p.rotation=((p.rotation+15+540)%360)-180;
     }
-    render();document.querySelector(`[data-action="${a}"]`)?.focus?.({preventScroll:true});
+    refreshComposer('.sticker-tools');
   }
   else if(a==='big-delivery'&&!state.busy){
     const d=state.draft;if(!d||d.uploading)return;
     if(d.bigDelivery&&d.photos.length>NORMAL_PHOTOS){toast('Remove photos until you have four or fewer to use normal delivery.');return;}
-    d.bigDelivery=!d.bigDelivery;render();
+    d.bigDelivery=!d.bigDelivery;refreshComposer('.attachment-box');
   }
   else if(a==='rotate-photo'&&!state.busy){await rotatePhoto(Number(target.dataset.index));}
-  else if(a==='remove-photo'&&!state.busy&&!state.draft?.uploading){state.draft.photos.splice(Number(target.dataset.index),1);render();}
+  else if(a==='remove-photo'&&!state.busy&&!state.draft?.uploading){state.draft.photos.splice(Number(target.dataset.index),1);refreshComposer('.attachment-box');}
   else if(a==='export')await exportMemories();
 });
 // Pointer events work for mouse, touch, and pen. Only the sticker intercepts
@@ -419,7 +464,7 @@ function finishStickerDrag(e){
   const drag=stickerDrag;if(!drag||drag.pointerId!==e.pointerId)return;
   stickerDrag=null;
   if(drag.target.hasPointerCapture?.(e.pointerId))drag.target.releasePointerCapture(e.pointerId);
-  if(state.draft===drag.d&&state.view==='compose'){render();focusSticker(drag.i);}
+  if(state.draft===drag.d&&state.view==='compose'){refreshComposer('#writing-paper');focusSticker(drag.i);}
 }
 app.addEventListener('pointerup',finishStickerDrag);
 app.addEventListener('pointercancel',finishStickerDrag);
@@ -430,7 +475,7 @@ app.addEventListener('keydown',e=>{
   const directions={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]};
   if(!directions[e.key])return;
   e.preventDefault();const [dx,dy]=directions[e.key];
-  p.x=clamp(p.x+dx,8,92);p.y=clamp(p.y+dy,7,93);d.selectedSticker=i;render();focusSticker(i);
+  p.x=clamp(p.x+dx,8,92);p.y=clamp(p.y+dy,7,93);d.selectedSticker=i;refreshComposer('#writing-paper');focusSticker(i);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.opened)closeReader();if(e.key==='Tab'&&state.opened){const f=[...document.querySelectorAll('.reader-dialog button:not([disabled]), .reader-dialog a')];if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus();}}});
 addEventListener('beforeunload',e=>{if(state.draft&&(state.draft.title||state.draft.body||state.draft.stickers.length||state.draft.photos.length)){e.preventDefault();e.returnValue='';}});

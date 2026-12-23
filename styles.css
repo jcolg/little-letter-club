@@ -147,3 +147,6 @@
 @keyframes mail-progress{0%{transform:translateX(-100%)}100%{transform:translateX(270%)}}
 @keyframes mail-reveal{to{visibility:visible}}
 @media(prefers-reduced-motion:reduce){.loading-letter,.loading-track span{animation:none}.loading-track span{width:38%;transform:translateX(82%);background:#9d6ecf}}
+
+/* Composer scrolling is explicitly preserved when decorations change. */
+html:has(#compose-form){overflow-anchor:none}
